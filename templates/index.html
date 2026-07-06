@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI Crop Doctor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+        :root {
+            --bg: #07111f;
+            --panel: rgba(7, 17, 31, 0.8);
+            --text: #f4f7fb;
+            --muted: #9ab0c9;
+            --accent: #34d399;
+            --accent-2: #38bdf8;
+            --danger: #ef4444;
+            --shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: 'Inter', sans-serif;
+            color: var(--text);
+            background: linear-gradient(135deg, #07111f 0%, #10263f 100%);
+            min-height: 100vh;
+        }
+        .page {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 32px 20px 48px;
+        }
+        .hero {
+            display: grid;
+            grid-template-columns: 1.1fr 0.9fr;
+            gap: 24px;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+        .hero-card, .result-card, .panel {
+            background: var(--panel);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 24px;
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(18px);
+        }
+        .hero-card { padding: 28px; }
+        .hero h1 { font-size: 2.2rem; margin-bottom: 12px; }
+        .hero p { color: var(--muted); line-height: 1.7; }
+        .badge {
+            display: inline-block;
+            padding: 7px 12px;
+            border-radius: 999px;
+            background: rgba(52, 211, 153, 0.14);
+            color: var(--accent);
+            font-size: 0.9rem;
+            margin-bottom: 14px;
+            font-weight: 600;
+        }
+        .grid { display: grid; gap: 22px; grid-template-columns: 1fr 1fr; }
+        .panel { padding: 24px; }
+        .upload-zone {
+            border: 2px dashed rgba(255,255,255,0.16);
+            border-radius: 18px;
+            padding: 24px;
+            text-align: center;
+            transition: 0.2s ease;
+            cursor: pointer;
+            min-height: 260px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255,255,255,0.03);
+        }
+        .upload-zone.dragover { border-color: var(--accent); background: rgba(52,211,153,0.12); }
+        .upload-zone input { display:none; }
+        .upload-zone img { max-width: 100%; border-radius: 15px; margin-top: 12px; max-height: 220px; object-fit: cover; }
+        button {
+            border: none;
+            padding: 12px 18px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, var(--accent) 0%, var(--accent-2) 100%);
+            color: white;
+            font-weight: 700;
+            cursor: pointer;
+            margin-top: 14px;
+        }
+        .result-card { padding: 24px; }
+        .result-card .title { font-size: 1.25rem; font-weight: 700; margin-bottom: 10px; }
+        .result-card .meta { color: var(--muted); margin-bottom: 12px; }
+        .stat { display:flex; justify-content:space-between; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.08); }
+        .pill { display:inline-block; padding: 6px 10px; border-radius: 999px; background: rgba(56,189,248,0.14); color: #bfe9ff; margin-top: 10px; font-size: 0.9rem; }
+        .loading { display:none; color: var(--muted); margin-top: 8px; }
+        .error { color: #fecaca; margin-top: 8px; min-height: 20px; }
+        .small-button { padding: 10px 14px; font-size: 0.9rem; border-radius: 999px; }
+        .textarea { width: 100%; min-height: 100px; resize: vertical; padding: 12px; border-radius: 16px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.04); color: var(--text); }
+        .panel-grid { display: grid; gap: 22px; grid-template-columns: 1.2fr 0.8fr; }
+        .dark-mode body { background: linear-gradient(135deg, #0f172a 0%, #111827 100%); }
+        .dark-mode .hero-card, .dark-mode .result-card, .dark-mode .panel { background: rgba(15,23,42,0.92); border-color: rgba(255,255,255,0.12); }
+        @media (max-width: 860px) { .hero, .grid, .panel-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <div class="page">
+        <section class="hero">
+            <div class="hero-card">
+                <div class="badge">AI-powered crop health analysis</div>
+                <h1>AI Crop Doctor</h1>
+                <p>Upload a leaf image to detect common crop diseases, understand the condition, and receive practical treatment advice powered by a professional Flask backend.</p>
+                <button id="darkModeToggle" class="small-button" style="margin-top:12px; background:rgba(255,255,255,0.08); color:var(--text);">Toggle Dark Mode</button>
+            </div>
+            <div class="hero-card">
+                <form id="uploadForm" enctype="multipart/form-data">
+                    <label class="upload-zone" id="dropZone">
+                        <input type="file" id="imageInput" name="image" accept="image/*" />
+                        <strong>Drag & drop an image here</strong>
+                        <span style="color: var(--muted); margin-top: 6px;">or click to browse</span>
+                        <img id="preview" alt="Preview" />
+                    </label>
+                    <button type="submit">Analyze Crop</button>
+                    <div class="loading" id="loading">Analyzing image...</div>
+                    <div class="error" id="error"></div>
+                </form>
+            </div>
+        </section>
+
+        <section class="grid">
+            <div class="panel">
+                <h3>Why this app matters</h3>
+                <p style="color: var(--muted); line-height: 1.7;">Farmers and students can diagnose crop issues quickly, reduce crop losses, and learn actionable treatment steps from one clean dashboard.</p>
+                <div class="pill">Responsive · Flask · TensorFlow-ready</div>
+            </div>
+            <div id="resultCard" class="result-card" style="display:none;">
+                <div class="title" id="diseaseName">Prediction</div>
+                <div class="meta" id="diseaseMeta">Upload a crop image to see disease detection details.</div>
+                <div class="stat"><span>Confidence</span><strong id="confidence">--</strong></div>
+                <div class="stat"><span>Model</span><strong id="model">--</strong></div>
+                <div class="stat"><span>Description</span><strong id="description">--</strong></div>
+                <div class="stat"><span>Treatment</span><strong id="treatment">--</strong></div>
+                <div class="stat"><span>Prevention</span><strong id="prevention">--</strong></div>
+                <div class="stat"><span>Message (EN)</span><strong id="messageEn">--</strong></div>
+                <div class="stat"><span>Message (TE)</span><strong id="messageTe">--</strong></div>
+                <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:14px;">
+                    <button type="button" id="speakEn">Speak English</button>
+                    <button type="button" id="speakTe">Speak Telugu</button>
+                </div>
+                <img id="resultImage" style="width:100%; border-radius:16px; margin-top:14px; display:none;" alt="Uploaded crop" />
+            </div>
+        </section>
+        <section class="grid" style="margin-top:20px;">
+            <div class="panel">
+                <h3>Weather Report</h3>
+                <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center; margin-bottom:12px;">
+                    <input id="cityInput" type="text" placeholder="Enter city" style="flex:1; padding:10px 12px; border-radius:12px; border:1px solid rgba(255,255,255,0.12); background:rgba(255,255,255,0.04); color:#fff;" />
+                    <button type="button" id="fetchWeather">Get Weather</button>
+                </div>
+                <div id="weatherInfo" style="color: var(--muted); line-height:1.7;">Enter a city and click Get Weather to display temperature and forecast.</div>
+            </div>
+        </section>
+        <section class="panel-grid" style="margin-top:20px;">
+            <div class="panel">
+                <h3>Prediction History</h3>
+                <canvas id="historyChart" style="width:100%; max-height:240px;"></canvas>
+                <div id="historyList" style="margin-top:16px; color: var(--muted); font-size:0.95rem; line-height:1.6;"></div>
+            </div>
+            <div class="panel">
+                <h3>AI Chatbot</h3>
+                <textarea id="chatInput" class="textarea" placeholder="Ask about crop disease, treatment, weather, or confidence."></textarea>
+                <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:12px;">
+                    <button type="button" id="chatSend">Send</button>
+                    <button type="button" id="chatVoice">Talk</button>
+                </div>
+                <div id="chatResponse" style="margin-top:14px; color: var(--muted); min-height: 90px; white-space: pre-wrap;"></div>
+            </div>
+        </section>
+        <section class="grid" style="margin-top:20px;">
+            <div class="panel">
+                <h3>Report & Share</h3>
+                <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
+                    <button type="button" id="downloadReport">Download PDF</button>
+                    <button type="button" id="showQR">Show QR Code</button>
+                </div>
+                <div id="qrWrapper" style="display:none; text-align:center;">
+                    <img id="qrCode" alt="QR code" style="width:160px; height:160px; border-radius:16px; background:#fff;" />
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        const dropZone = document.getElementById('dropZone');
+        const imageInput = document.getElementById('imageInput');
+        const preview = document.getElementById('preview');
+        const form = document.getElementById('uploadForm');
+        const errorBox = document.getElementById('error');
+        const loadingBox = document.getElementById('loading');
+        const resultCard = document.getElementById('resultCard');
+        const darkModeToggle = document.getElementById('darkModeToggle');
+        const historyList = document.getElementById('historyList');
+        const chatInput = document.getElementById('chatInput');
+        const chatSend = document.getElementById('chatSend');
+        const chatVoice = document.getElementById('chatVoice');
+        const chatResponse = document.getElementById('chatResponse');
+        const downloadReportButton = document.getElementById('downloadReport');
+        const showQRButton = document.getElementById('showQR');
+        const qrWrapper = document.getElementById('qrWrapper');
+        const qrCode = document.getElementById('qrCode');
+        const speakEnButton = document.getElementById('speakEn');
+        const speakTeButton = document.getElementById('speakTe');
+        const cityInput = document.getElementById('cityInput');
+        const fetchWeatherButton = document.getElementById('fetchWeather');
+        const weatherInfo = document.getElementById('weatherInfo');
+        const resultImage = document.getElementById('resultImage');
+        let latestPredictionId = null;
+        let historyChart = null;
+
+        imageInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                preview.src = URL.createObjectURL(file);
+            }
+        });
+
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                dropZone.classList.add('dragover');
+            });
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('dragover');
+            });
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            const file = e.dataTransfer.files[0];
+            if (file) {
+                imageInput.files = e.dataTransfer.files;
+                preview.src = URL.createObjectURL(file);
+            }
+        });
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const file = imageInput.files[0];
+            if (!file) {
+                errorBox.textContent = 'Please select an image first.';
+                return;
+            }
+
+            errorBox.textContent = '';
+            loadingBox.style.display = 'block';
+            resultCard.style.display = 'none';
+
+            const formData = new FormData();
+            formData.append('image', file);
+
+            try {
+                const response = await fetch('/predict', { method: 'POST', body: formData });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || 'Prediction failed');
+
+                document.getElementById('diseaseName').textContent = data.disease.name;
+                document.getElementById('diseaseMeta').textContent = data.disease.description;
+                document.getElementById('confidence').textContent = `${data.disease.confidence}%`;
+                document.getElementById('model').textContent = data.model;
+                document.getElementById('description').textContent = data.disease.description;
+                document.getElementById('treatment').textContent = data.disease.treatment;
+                document.getElementById('prevention').textContent = data.disease.prevention;
+                document.getElementById('messageEn').textContent = data.disease.message_en;
+                document.getElementById('messageTe').textContent = data.disease.message_te;
+                latestPredictionId = data.prediction_id || null;
+                downloadReportButton.disabled = !latestPredictionId;
+                qrWrapper.style.display = 'none';
+                resultImage.src = data.disease.image_url;
+                resultImage.style.display = 'block';
+                resultCard.style.display = 'block';
+                loadHistory();
+            } catch (err) {
+                errorBox.textContent = err.message;
+            } finally {
+                loadingBox.style.display = 'none';
+            }
+        });
+
+        let speechVoices = [];
+        function populateVoices() {
+            speechVoices = window.speechSynthesis.getVoices();
+        }
+        populateVoices();
+        window.speechSynthesis.onvoiceschanged = populateVoices;
+
+        function chooseVoice(lang) {
+            const voices = speechVoices.length ? speechVoices : window.speechSynthesis.getVoices();
+            let selectedVoice = null;
+            if (lang.toLowerCase().startsWith('te')) {
+                selectedVoice = voices.find(v => v.lang.toLowerCase().startsWith('te')) || voices.find(v => v.name.toLowerCase().includes('telugu'));
+            }
+            if (!selectedVoice && lang.toLowerCase().startsWith('en')) {
+                selectedVoice = voices.find(v => v.lang.toLowerCase().startsWith('en'));
+            }
+            if (!selectedVoice && voices.length) {
+                selectedVoice = voices.find(v => v.lang.toLowerCase().startsWith('en')) || voices[0];
+            }
+            return selectedVoice;
+        }
+
+        function speakText(text, lang) {
+            if (!window.speechSynthesis) {
+                alert('Speech synthesis is not supported in this browser.');
+                return;
+            }
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = lang;
+            utterance.rate = 0.95;
+            utterance.pitch = 1;
+            const selectedVoice = chooseVoice(lang);
+            if (selectedVoice) {
+                utterance.voice = selectedVoice;
+            }
+            window.speechSynthesis.cancel();
+            window.speechSynthesis.speak(utterance);
+        }
+
+        speakEnButton.addEventListener('click', () => {
+            const text = document.getElementById('messageEn').textContent;
+            if (text && text !== '--') speakText(text, 'en-US');
+        });
+
+        speakTeButton.addEventListener('click', () => {
+            const text = document.getElementById('messageTe').textContent;
+            if (text && text !== '--') speakText(text, 'te-IN');
+        });
+
+        async function loadHistory() {
+            try {
+                const response = await fetch('/history');
+                const data = await response.json();
+                const history = data.history || [];
+                historyList.innerHTML = history.length
+                    ? history.slice(0, 6).map(item => `
+                        <div style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,0.08);">
+                            <strong>${item.disease_name}</strong> - ${item.confidence}%<br>
+                            <span style="color:#9ab0c9;">${new Date(item.created_at).toLocaleString()}</span>
+                        </div>
+                    `).join('')
+                    : '<p>No history yet. Run a prediction to populate it.</p>';
+
+                const counts = history.reduce((acc, item) => {
+                    acc[item.disease_name] = (acc[item.disease_name] || 0) + 1;
+                    return acc;
+                }, {});
+                const labels = Object.keys(counts);
+                const values = Object.values(counts);
+                if (historyChart) {
+                    historyChart.data.labels = labels;
+                    historyChart.data.datasets[0].data = values;
+                    historyChart.update();
+                } else {
+                    const ctx = document.getElementById('historyChart').getContext('2d');
+                    historyChart = new Chart(ctx, {
+                        type: 'bar',
+                        data: {
+                            labels,
+                            datasets: [{
+                                label: 'Predictions',
+                                data: values,
+                                backgroundColor: 'rgba(56,189,248,0.65)',
+                                borderColor: 'rgba(56,189,248,1)',
+                                borderWidth: 1,
+                            }]
+                        },
+                        options: {
+                            scales: { y: { beginAtZero: true } },
+                        }
+                    });
+                }
+            } catch (err) {
+                historyList.textContent = 'Unable to load history.';
+            }
+        }
+
+        function toggleDarkMode() {
+            document.body.classList.toggle('dark-mode');
+        }
+
+        darkModeToggle.addEventListener('click', toggleDarkMode);
+
+        downloadReportButton.addEventListener('click', () => {
+            if (!latestPredictionId) return;
+            window.open(`/report/${latestPredictionId}`, '_blank');
+        });
+
+        showQRButton.addEventListener('click', () => {
+            if (!latestPredictionId) return;
+            const reportUrl = `${window.location.origin}/report/${latestPredictionId}`;
+            qrCode.src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(reportUrl)}`;
+            qrWrapper.style.display = 'block';
+        });
+
+        chatSend.addEventListener('click', async () => {
+            const message = chatInput.value.trim();
+            if (!message) return;
+            chatResponse.textContent = 'Thinking...';
+            try {
+                const response = await fetch('/chatbot', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message })
+                });
+                const data = await response.json();
+                chatResponse.textContent = data.reply || 'No response available.';
+            } catch (err) {
+                chatResponse.textContent = 'Unable to reach chatbot right now.';
+            }
+        });
+
+        chatVoice.addEventListener('click', () => {
+            if (!window.SpeechRecognition && !window.webkitSpeechRecognition) {
+                alert('Speech recognition is not supported in this browser.');
+                return;
+            }
+            const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            const recognition = new Recognition();
+            recognition.lang = 'en-US';
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+            recognition.start();
+            recognition.onresult = (event) => {
+                const voiceText = event.results[0][0].transcript;
+                chatInput.value = voiceText;
+            };
+            recognition.onerror = () => {
+                alert('Voice input failed. Please type your question.');
+            };
+        });
+
+        fetchWeatherButton.addEventListener('click', async () => {
+            const city = cityInput.value.trim();
+            if (!city) {
+                weatherInfo.textContent = 'Please enter a city name.';
+                return;
+            }
+            weatherInfo.textContent = 'Fetching weather...';
+            try {
+                const geoResponse = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1`);
+                const geoData = await geoResponse.json();
+                if (!geoData.results || !geoData.results.length) {
+                    throw new Error('City not found');
+                }
+                const location = geoData.results[0];
+                const weatherResponse = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${location.latitude}&longitude=${location.longitude}&current_weather=true&timezone=auto`);
+                const weatherData = await weatherResponse.json();
+                const current = weatherData.current_weather;
+                if (!current) throw new Error('Weather data unavailable');
+                weatherInfo.innerHTML = `Location: <strong>${location.name}, ${location.country}</strong><br>Temperature: <strong>${current.temperature}°C</strong><br>Wind speed: <strong>${current.windspeed} km/h</strong><br>Weather code: <strong>${current.weathercode}</strong>`;
+            } catch (err) {
+                weatherInfo.textContent = err.message.includes('City') ? 'City not found. Try another name.' : 'Unable to fetch weather. Please try again later.';
+            }
+        });
+
+        downloadReportButton.disabled = true;
+        loadHistory();
+    </script>
+</body>
+</html>
